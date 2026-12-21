@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <strong>ContactLens</strong>
+    <span id="credits" class="muted"></span>
+  </header>
+
+  <div id="msg" class="msg"></div>
+
+  <button id="lookup" class="primary">Look up this profile</button>
+
+  <form id="identity" hidden>
+    <label>Name <input id="full_name" required></label>
+    <label>Company <input id="company_name"></label>
+    <label>Company domain <input id="company_domain" placeholder="optional, e.g. acme.com"></label>
+    <input id="linkedin_slug" type="hidden">
+    <input id="company_linkedin_slug" type="hidden">
+    <button type="submit">Check availability</button>
+  </form>
+
+  <div id="fields" hidden>
+    <div class="field" data-field="work_email">
+      <div class="row"><span>Work email</span><span class="hint"></span></div>
+      <button class="unlock">Unlock</button>
+      <div class="result"></div>
+    </div>
+    <div class="field" data-field="mobile">
+      <div class="row"><span>Mobile</span><span class="hint"></span></div>
+      <button class="unlock">Unlock</button>
+      <div class="result"></div>
+    </div>
+  </div>
+
+  <footer><a href="options.html" target="_blank">Settings</a></footer>
+  <script src="panel.js"></script>
+</body>
+</html>

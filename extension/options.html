@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ContactLens settings</title><link rel="stylesheet" href="panel.css"></head>
+<body style="max-width:420px">
+  <h2>ContactLens settings</h2>
+  <label>Backend URL <input id="apiBase" placeholder="http://localhost:8000"></label>
+  <label>API key <input id="apiKey" type="password" placeholder="cl_..."></label>
+  <button id="save" class="primary">Save</button>
+  <p id="saved" class="muted"></p>
+  <p class="muted">If you deploy the backend somewhere other than localhost, add its URL to
+  <code>host_permissions</code> in manifest.json and reload the extension.</p>
+  <script src="options.js"></script>
+</body>
+</html>

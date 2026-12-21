@@ -1,0 +1,15 @@
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 16px; color: #1f1f1f; }
+header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.muted, .hint { color: #666; font-size: 12px; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #c8c8c8; background: #fff; cursor: pointer; }
+button.primary, form button { background: #0a66c2; color: #fff; border-color: #0a66c2; width: 100%; margin-top: 8px; }
+label { display: block; margin-top: 8px; font-size: 12px; color: #444; }
+input { display: block; width: 100%; box-sizing: border-box; padding: 6px 8px; margin-top: 2px; border: 1px solid #c8c8c8; border-radius: 6px; font: inherit; }
+.field { border: 1px solid #e3e3e3; border-radius: 8px; padding: 12px; margin-top: 12px; }
+.row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.result { margin-top: 8px; word-break: break-all; }
+.value { font-weight: 600; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #eef3f8; margin-left: 6px; }
+.badge.verified { background: #e3f4e8; } .badge.guessed, .badge.catch_all { background: #fff3cd; }
+.msg { font-size: 13px; color: #8a1c1c; min-height: 1em; }
+footer { margin-top: 16px; font-size: 12px; }
