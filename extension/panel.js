@@ -49,6 +49,7 @@ $("lookup").addEventListener("click", async () => {
     $(k).value = id[k] || "";
   }
 
+  console.log("ContactLens read:", id);
   $("identity").hidden = false;
   if (!id.full_name || !id.company_name) {
     showMsg("Couldn't read " + (!id.full_name ? "the name" : "the company") + " from this page. Type it in, then Check availability.");
