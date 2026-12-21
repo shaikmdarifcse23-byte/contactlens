@@ -1,9 +1,8 @@
-
 {
   "manifest_version": 3,
   "name": "ContactLens (study)",
-  "version": "0.1.0",
-  "description": "Look up business contact information for a profile you are viewing.",
+  "version": "0.2.0",
+  "description": "Study build: look up a business email and mobile for the profile you are viewing.",
   "permissions": [
     "storage",
     "sidePanel",
@@ -17,16 +16,6 @@
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://www.linkedin.com/*",
-        "http://localhost:8000/mock/*"
-      ],
-      "js": ["profile.js"],
-      "run_at": "document_idle"
-    }
-  ],
   "side_panel": {
     "default_path": "panel.html"
   },
