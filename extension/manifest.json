@@ -5,9 +5,10 @@
   "description": "Study build: look up a business email and mobile for the profile you are viewing.",
   "permissions": ["storage", "sidePanel"],
   "host_permissions": [
-    "https://www.linkedin.com/*",
-    "http://localhost:8000/*"
-  ],
+  "https://www.linkedin.com/*",
+  "http://localhost:8000/*",
+  "https://contactlens.onrender.com/*"
+],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
