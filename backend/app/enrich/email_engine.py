@@ -78,7 +78,7 @@ def candidates(conn: sqlite3.Connection, first: str, last: str, domain: str, k: 
 
 def mx_hosts(domain: str) -> list[str]:
     try:
-        answers = dns.resolver.resolve(domain, "MX", lifetime=5)
+        answers = dns.resolver.resolve(domain, "MX", lifetime=3)
     except (dns.exception.DNSException, OSError):
         return []
     hosts = sorted(((r.preference, str(r.exchange).rstrip(".")) for r in answers))

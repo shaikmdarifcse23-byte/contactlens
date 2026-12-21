@@ -22,6 +22,7 @@ class ProviderHit:
 
 class Provider:
     name = "base"
+    fields: set[str] = set()  # which fields this provider can return: work_email, mobile
     cost_per_call = 0.0  # in your currency of choice; used only for ordering
 
     def available(self) -> bool:
@@ -40,6 +41,7 @@ class Provider:
 class Hunter(Provider):
     """hunter.io: email finder + company-to-domain. Emails only; no phone numbers."""
     name = "hunter"
+    fields = {"work_email"}
     cost_per_call = 1.0
     base = "https://api.hunter.io/v2"
 
@@ -70,6 +72,7 @@ class Hunter(Provider):
 class PhoneProviderTemplate(Provider):
     """Fill this in with a licensed provider that returns mobile numbers under terms that allow your use."""
     name = "phone_template"
+    fields = {"mobile"}
 
     def available(self) -> bool:
         return False
@@ -83,7 +86,7 @@ def enabled() -> list[Provider]:
 
 
 def ordered(conn: sqlite3.Connection, field: str) -> list[Provider]:
-    providers = enabled()
+    providers = [p for p in enabled() if field in p.fields]
     stats = {}
     for p in providers:
         row = conn.execute("SELECT COALESCE(SUM(hit), 0) AS h, COUNT(*) AS n FROM provider_calls WHERE provider = ? AND field = ?",

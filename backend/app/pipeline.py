@@ -1,4 +1,5 @@
 """Identity resolution, caching, suppression and the per-field enrichment waterfall."""
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -49,17 +50,49 @@ def upsert_person(conn, slug: str, full_name: str, company_id: int | None) -> in
     return row["id"]
 
 
-def company_domain(conn, person_id: int) -> tuple[str | None, str | None, int | None]:
+_SUFFIX = re.compile(r"\b(pvt|private|ltd|limited|inc|llc|llp|corp|corporation|co|company|group|solutions|"
+                     r"technologies|technology|tech|labs|software|services|systems|global|india|the)\b\.?", re.I)
+_TLDS = ("com", "in", "io", "ai", "co")
+
+
+def guess_domain(company: str) -> str | None:
+    """'Google' -> google.com, 'HireSense.AI Group' -> hiresense.ai, 'Juspay' -> first of juspay.{com,in,io,ai,co}
+    that receives mail. A guess: the confidence of any email built on it is lowered."""
+    c = (company or "").strip().lower()
+    if not c:
+        return None
+    m = re.search(r"\b([a-z0-9-]+\.(?:ai|io|com|in|co|tech|app|dev|org))\b", c)
+    if m and email_engine.mx_hosts(m.group(1)):
+        return m.group(1)
+    stems = []
+    for stem in (re.sub(r"[^a-z0-9]", "", _SUFFIX.sub(" ", c)), re.sub(r"[^a-z0-9]", "", c)):
+        if stem and stem not in stems:
+            stems.append(stem)
+    for stem in stems:
+        for tld in _TLDS:
+            if email_engine.mx_hosts(f"{stem}.{tld}"):
+                return f"{stem}.{tld}"
+    return None
+
+
+def company_domain(conn, person_id: int) -> tuple[str | None, str | None, int | None, str]:
+    """Returns (domain, company name, company id, how) with how in: given, provider, guessed, none."""
     row = conn.execute("SELECT c.id, c.name, c.domain FROM persons p LEFT JOIN companies c ON c.id = p.company_id WHERE p.id = ?",
                        (person_id,)).fetchone()
     if not row or row["id"] is None:
-        return None, None, None
-    domain = row["domain"]
-    if not domain and row["name"]:
+        return None, None, None, "none"
+    if row["domain"]:
+        return row["domain"], row["name"], row["id"], "given"
+    how, domain = "none", None
+    if row["name"]:
         domain = providers.resolve_domain(conn, row["name"])
-        if domain:
-            conn.execute("UPDATE companies SET domain = ? WHERE id = ?", (domain, row["id"]))
-    return domain, row["name"], row["id"]
+        how = "provider" if domain else how
+        if not domain:
+            domain = guess_domain(row["name"])
+            how = "guessed" if domain else how
+    if domain and how == "provider":
+        conn.execute("UPDATE companies SET domain = ? WHERE id = ?", (domain, row["id"]))
+    return domain, row["name"], row["id"], how
 
 
 # ---------- suppression & cache ----------
@@ -98,13 +131,17 @@ def to_public(cp: sqlite3.Row) -> dict:
 
 # ---------- enrichment ----------
 
-def enrich_email(conn, person: sqlite3.Row) -> Found | None:
-    domain, company, _ = company_domain(conn, person["id"])
+def enrich_email(conn, person: sqlite3.Row) -> tuple[Found | None, str]:
+    """Returns (found, reason). reason explains a miss: no_company, no_domain, no_match."""
+    domain, company, _, how = company_domain(conn, person["id"])
     first, last = person["first"], person["last"]
+    if not company and not domain:
+        return None, "no_company"
+    domain_factor = 0.5 if how == "guessed" else 1.0  # a guessed domain halves our trust in the result
 
     own = email_engine.find(conn, first, last, domain) if domain else None
     if own and own.smtp_verified:
-        return Found(own.value, "verified", confidence([], smtp_verified_recently=True), "pattern+smtp")
+        return Found(own.value, "verified", confidence([], smtp_verified_recently=True), "pattern+smtp"), ""
 
     for p in providers.ordered(conn, "work_email"):
         hit = p.find_email(first, last, domain or "", company or "")
@@ -116,21 +153,27 @@ def enrich_email(conn, person: sqlite3.Row) -> Found | None:
             ev.append(Evidence(own.pattern_p * 0.6, 0))  # independent agreement raises confidence
         conf = confidence(ev, catch_all=bool(own and own.catch_all))
         if domain and hit.value.endswith("@" + domain):
-            local = hit.value.split("@")[0]
-            pat = email_engine.detect_pattern(local, first, last)
+            pat = email_engine.detect_pattern(hit.value.split("@")[0], first, last)
             if pat and hit.verified:
                 email_engine.learn(conn, domain, pat)
-        return Found(hit.value, label(conf), conf, hit.source)
+        return Found(hit.value, label(conf), conf, hit.source), ""
 
     if own:
-        conf = confidence([Evidence(own.pattern_p * 0.6, 0)], catch_all=own.catch_all)
-        return Found(own.value, "catch_all" if own.catch_all else "guessed", conf, "pattern")
-    return None
+        conf = confidence([Evidence(own.pattern_p * 0.6 * domain_factor, 0)], catch_all=own.catch_all)
+        src = "pattern" + ("+guessed_domain" if how == "guessed" else "")
+        return Found(own.value, "catch_all" if own.catch_all else "guessed", conf, src), ""
+    if not domain:
+        return None, "no_domain"
+    return None, "no_match"
 
 
-def enrich_mobile(conn, person: sqlite3.Row) -> Found | None:
-    domain, company, _ = company_domain(conn, person["id"])
-    for p in providers.ordered(conn, "mobile"):
+def enrich_mobile(conn, person: sqlite3.Row) -> tuple[Found | None, str]:
+    """Licensed providers only; phone numbers are never guessed. reason: no_phone_provider, no_match."""
+    sources = providers.ordered(conn, "mobile")
+    if not sources:
+        return None, "no_phone_provider"
+    domain, company, _, _ = company_domain(conn, person["id"])
+    for p in sources:
         hit = p.find_mobile(person["first"], person["last"], domain or "", company or "", person["linkedin_slug"])
         providers.log_call(conn, p, "mobile", bool(hit))
         if not hit:
@@ -139,8 +182,8 @@ def enrich_mobile(conn, person: sqlite3.Row) -> Found | None:
         if not e164 or not phone.is_mobile(e164):
             continue
         conf = confidence([Evidence(hit.reliability, 0)])
-        return Found(e164, label(conf), conf, hit.source)
-    return None
+        return Found(e164, label(conf), conf, hit.source), ""
+    return None, "no_match"
 
 
 def now_iso() -> str:

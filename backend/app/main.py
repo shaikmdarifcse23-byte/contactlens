@@ -120,8 +120,10 @@ class OptOutIn(BaseModel):
 
 @app.get("/health")
 def health():
+    enabled = pipeline.providers.enabled()
     return {"ok": True, "smtp_enabled": config.SMTP_ENABLED,
-            "providers": [p.name for p in pipeline.providers.enabled()]}
+            "email_providers": [p.name for p in enabled if "work_email" in p.fields],
+            "phone_providers": [p.name for p in enabled if "mobile" in p.fields]}
 
 
 @app.get("/v1/me")
@@ -217,8 +219,9 @@ def _reveal_field(user, person, field: str) -> dict:
 
     # Network calls happen outside the write lock.
     cp = pipeline.fresh(conn, pid, field)
+    reason = ""
     if cp is None:
-        found = pipeline.enrich_email(conn, person) if field == "work_email" else pipeline.enrich_mobile(conn, person)
+        found, reason = pipeline.enrich_email(conn, person) if field == "work_email" else pipeline.enrich_mobile(conn, person)
         cp_id = pipeline.store(conn, pid, field, found) if found else None
         cp = conn.execute("SELECT * FROM contact_points WHERE id = ?", (cp_id,)).fetchone() if cp_id else None
 
@@ -226,7 +229,9 @@ def _reveal_field(user, person, field: str) -> dict:
         if cp is None or pipeline.is_suppressed(conn, cp["value_hash"]):
             credits.release(conn, hold_id)
             conn.execute("INSERT INTO reveals (user_id, person_id, field, credits) VALUES (?, ?, ?, 0)", (user["id"], pid, field))
-            return {"error": "suppressed" if cp is not None else "not_found", "charged": 0}
+            if cp is not None:
+                return {"error": "suppressed", "charged": 0}
+            return {"error": "not_found", "reason": reason or "no_match", "charged": 0}
         credits.capture(conn, hold_id)
         charged = 0 if hold_id is None else cost
         conn.execute("INSERT INTO reveals (user_id, person_id, contact_point_id, field, credits) VALUES (?, ?, ?, ?, ?)",

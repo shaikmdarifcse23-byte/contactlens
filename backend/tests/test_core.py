@@ -71,3 +71,14 @@ def test_owner_never_pays():
     owner = c.execute("SELECT * FROM users").fetchone()
     assert credits.hold(c, owner, 5, "r") is None
     assert credits.balance(c, owner["id"]) == 0
+
+
+def test_guess_domain(monkeypatch):
+    from app import pipeline
+    has_mail = {"google.com", "juspay.in", "hiresense.ai", "techmojo.in"}
+    monkeypatch.setattr(pipeline.email_engine, "mx_hosts", lambda d: ["mx." + d] if d in has_mail else [])
+    assert pipeline.guess_domain("Google") == "google.com"
+    assert pipeline.guess_domain("Juspay") == "juspay.in"
+    assert pipeline.guess_domain("HireSense.AI Group") == "hiresense.ai"
+    assert pipeline.guess_domain("TechMojo Solutions") == "techmojo.in"
+    assert pipeline.guess_domain("Nowhere Pvt Ltd") is None

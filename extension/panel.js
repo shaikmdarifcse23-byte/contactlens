@@ -92,8 +92,15 @@ for (const el of document.querySelectorAll(".field")) {
     setCredits(data.credits);
     const r = data[field];
     if (r.error) {
-      out.textContent = { not_found: "Not found. No credits charged.", suppressed: "This person opted out.",
-        insufficient_credits: "Not enough credits." }[r.error] || r.error;
+      const reasons = {
+        no_company: "No company on this profile. Type the company or its domain, then Check availability again.",
+        no_domain: "Couldn't work out the company's email domain. Type it (e.g. google.com) and Check availability again.",
+        no_match: "Searched, nothing found. No credits charged.",
+        no_phone_provider: "No phone data source is connected on the backend. Mobiles are never guessed; they need a licensed provider.",
+      };
+      out.textContent = r.error === "not_found" ? (reasons[r.reason] || "Not found. No credits charged.")
+        : ({ suppressed: "This person opted out.", insufficient_credits: "Not enough credits." }[r.error] || r.error);
+      btn.disabled = false;
       return;
     }
     out.innerHTML = "";
