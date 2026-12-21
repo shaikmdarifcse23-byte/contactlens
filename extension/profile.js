@@ -1,26 +1,66 @@
-// Content script. Does nothing until the side panel asks. Reads four identity fields only:
-// never the contact-info panel, never page HTML, never anything the member restricted.
 
 function isProfilePath() {
-  return /\/in\/[^/?#]+/.test(location.pathname);
+  return /\/(?:mock\/)?in\/[^/?#]+/.test(location.pathname);
 }
 
 function readIdentity() {
-  if (!isProfilePath()) return { error: "not_a_profile" };
-  const slug = location.pathname.match(/\/in\/([^/?#]+)/)[1];
-  const main = document.querySelector("main") || document.body;
-  const top = main.querySelector("section") || main;
-  const name = top.querySelector("h1")?.textContent?.trim() || null;
-  const co = top.querySelector('a[href*="/company/"]') || main.querySelector('a[href*="/company/"]');
-  const companySlug = co?.getAttribute("href")?.match(/\/company\/([^/?#]+)/)?.[1] || null;
+  if (!isProfilePath()) {
+    return { error: "not_a_profile" };
+  }
+
+  const slug = location.pathname.match(/^\/(?:mock\/)?in\/([^/?#]+)/)?.[1];
+
+  // Find the profile heading anywhere in the main page.
+  const nameElement = [
+  ...document.querySelectorAll(
+    'main h1, h1, [class*="text-heading-xlarge"], [data-anonymize="person-name"]'
+  )
+].find(el => el.innerText?.trim());
+
+const fullName = nameElement?.innerText?.trim() || "";
+
+  // Restrict company extraction to the profile introduction area.
+  let companyName = "";
+  let companySlug = "";
+
+  if (nameElement) {
+    const intro = nameElement.closest("section") ||
+      nameElement.parentElement?.parentElement?.parentElement;
+
+    const companyLink = intro?.querySelector('a[href*="/company/"]');
+
+    if (companyLink) {
+      companyName = companyLink.innerText
+        .split("\n")[0]
+        .trim();
+
+      companySlug = companyLink.href.match(/\/company\/([^/?#]+)/)?.[1] || "";
+    }
+  }
+
+  // Fallback: use the profile headline, not unrelated sidebar links.
+  if (!companyName && nameElement) {
+    const introText = nameElement.parentElement?.parentElement?.innerText || "";
+    const headline = introText.split("\n").find(
+      line => line.includes("|")
+    );
+
+    if (headline) {
+      const parts = headline.split("|").map(x => x.trim());
+      companyName = parts[1] || "";
+    }
+  }
+
   return {
-    linkedin_slug: decodeURIComponent(slug),
-    full_name: name,
-    company_name: co?.textContent?.trim() || null,
-    company_linkedin_slug: companySlug,
+    linkedin_slug: decodeURIComponent(slug || ""),
+    full_name: fullName,
+    company_name: companyName,
+    company_linkedin_slug: companySlug
   };
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg.type === "READ_IDENTITY") reply(readIdentity());
+  if (msg.type === "READ_IDENTITY") {
+    reply(readIdentity());
+  }
 });

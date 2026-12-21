@@ -16,16 +16,39 @@ async function refreshMe() {
   else showMsg(status === 401 ? "Add your API key in Settings." : data.detail || "Backend error");
 }
 
+
 $("lookup").addEventListener("click", async () => {
   showMsg("");
+
+  // Clear previous person's data immediately
+  personId = null;
+  $("fields").hidden = true;
+
+  for (const el of document.querySelectorAll(".field")) {
+    el.querySelector(".result").textContent = "";
+    el.querySelector(".hint").textContent = "";
+    el.querySelector(".unlock").disabled = true;
+  }
+
   const id = await send({ type: "READ_ACTIVE_TAB" });
+
   if (!id || id.error) {
     showMsg("Open a profile page first (linkedin.com/in/... or the mock page).");
     return;
   }
-  for (const k of ["full_name", "company_name", "linkedin_slug", "company_linkedin_slug"]) $(k).value = id[k] || "";
+
+  for (const k of [
+    "full_name",
+    "company_name",
+    "linkedin_slug",
+    "company_linkedin_slug"
+  ]) {
+    $(k).value = id[k] || "";
+  }
+
   $("identity").hidden = false;
 });
+
 
 $("identity").addEventListener("submit", async (e) => {
   e.preventDefault();
